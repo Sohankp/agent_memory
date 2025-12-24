@@ -1,0 +1,130 @@
+MEMORY FOR AI AGENTS
+
+Step 1:
+Build a memory consisting of precedures/skills which LLM can reuse instead of facts, preferences etc.
+
+1. After the completion of a llm flow run the function to extract the Procedure/skills and create a mongo document
+to be stored.
+
+Example Mongo document:
+{
+  "_id": "proc_001",
+  "task_type": "trip_planning",
+  "procedure_name": "Trip planning with constraints",
+  "steps": [
+    {
+      "step_no": 1,
+      "instruction": "Ask the user for budget constraints"
+    },
+    {
+      "step_no": 2,
+      "instruction": "Ask for dietary preferences"
+    }
+  ],
+  "created_from": {
+    "task_id": "task_987",
+    "extraction_method": "llm"
+  },
+  "metadata": {
+    "times_retrieved": 12,
+  "times_used": 7,
+  "success_count": 6,
+  "failure_count": 1
+  },
+  "version": 1,
+  "created_at": "2025-02-01T12:00:00Z",
+  "updated_at": "2025-02-01T12:00:00Z"
+}
+
+Sample Vector DB schema:
+{
+  "id": "proc_001",
+  "embedding": [0.0123, -0.4432, ...],
+  "metadata": {
+    "task_type": "trip_planning",
+    "description": "Steps to plan a trip considering budget and dietary constraints",
+    "version": 1
+  }
+}
+
+- When user asks a question first do a similarity search in vector db based on task_type and descriptions get the 
+top k procedure ids
+- Use the ids and fetch the complete procedure from the mongo and feed it to llm as a guidelines
+
+Procedural memory flow completed 
+
+Optional improvement - store in mongo if precedure was useful/successfull (basically store feedback and figure out
+how to use this later) also track how_many_times_memory_used/used
+
+
+Step 2:
+Self Organising Learned memory -
+At the end of the task as the llm to return procedure_ids used if any (think little bit here how do we do this ??).
+it should return an object like this 
+{
+    "id":{
+        used: true/false
+        success:true/false
+    }
+}
+{
+  "times_retrieved": 12,
+  "times_used": 7,
+  "success_count": 6,
+  "failure_count": 1
+}
+
+Based on the stats for each procedure
+- Boost Good procedures
+- Penalize bad procedures
+- Evict unused procedures
+
+After hybrid search is done we need to rerank the memories based on these stats
+
+How this grows into “learned” memory (future)
+(similarity_score, success_rate, times_used)
+→ predict usefulness
+
+our system:
+lets memory earn its place by being useful we dont care about time etc if it is useful it stays else it does not
+That’s closer to:
+-human learning
+-evolutionary systems
+-real agents
+
+Step 3:
+Multimodal Memory support
+1. User sends an image 
+2. Assign image id 
+3. image file -> object storage
+4. image embedding -> vector db
+5. metadata in mongodb -> no procedure_id yet 
+// MongoDB: images collection
+{
+  "_id": "img_001",
+  "task_id": "task_123",
+  "task_type": "resume_review",
+  "image_uri": "/storage/images/resume_001.png",
+  "linked_procedure_id": null
+}
+
+6. Agent performs the task
+7. Task ends - extract the procedure
+8. Store procedure in mongodb with procedure_id
+9. Update the image document with linked_procedure_id = procedure_id
+
+Retrieval
+
+1. User sends an image 
+2. Find similar images in vector db and extract the procedure_id associated with it and use this procedure
+
+
+Why this system is different?
+
+-Memory stores skills, not facts
+
+- Survival is feedback-driven, not time-based
+
+- Visual memory is linked to learned behavior
+
+- No hallucinated writes to long-term memory
